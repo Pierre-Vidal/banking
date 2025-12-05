@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banque - Liste des clients</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+</head>
+<body>
+<main class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h1>Liste des clients</h1>
+        <div style="display: flex; gap: 1rem;">
+            <a href="/stocks" role="button">Cours de bourse</a>
+            <form th:action="@{/logout}" method="post" style="margin: 0;">
+                <button type="submit" class="secondary">Déconnexion</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Formulaire de création d'un client -->
+    <article>
+        <h2>Créer un nouveau client</h2>
+        <form th:action="@{/clients/create}" method="post">
+            <div class="grid">
+                <input type="text" name="firstName" placeholder="Prénom" required>
+                <input type="text" name="lastName" placeholder="Nom" required>
+            </div>
+            <button type="submit">Créer le client</button>
+        </form>
+    </article>
+
+    <!-- Message de succès -->
+    <article th:if="${successMessage}" style="background-color: #71ff9a; color: #242424;">
+        <span th:text="${successMessage}"></span>
+    </article>
+
+    <!-- Message d'erreur -->
+    <article th:if="${errorMessage}" style="background-color: #ff5363; color: #242424;">
+        <span th:text="${errorMessage}"></span>
+    </article>
+
+    <!-- Liste des clients -->
+    <article>
+        <h2>Clients existants</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Prénom</th>
+                <th>Nom</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="client : ${clients}">
+                <td th:text="${client.firstName}">Pierre</td>
+                <td th:text="${client.lastName}">Dupont</td>
+                <td>
+                    <a th:href="@{/clients/{id}(id=${client.id})}" role="button">Voir les comptes</a>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(clients)}">
+                <td colspan="3">Aucun client enregistré</td>
+            </tr>
+            </tbody>
+        </table>
+    </article>
+</main>
+</body>
+</html>

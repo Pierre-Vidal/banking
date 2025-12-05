@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inscription - Banque</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+<main class="container" x-data="registerForm()">
+
+    <article style="max-width: 500px; margin: 50px auto;">
+        <h1>Inscription</h1>
+
+        <!-- Message d'erreur -->
+        <div x-show="errorMessage" style="background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; padding: 1rem; margin-bottom: 1rem; border-radius: 5px;">
+            <span x-text="errorMessage"></span>
+        </div>
+
+        <!-- Formulaire d'inscription -->
+        <form @submit.prevent="register">
+            <label>
+                Prénom
+                <input type="text" x-model="formData.firstName" placeholder="Pierre" required>
+            </label>
+
+            <label>
+                Nom
+                <input type="text" x-model="formData.lastName" placeholder="Dupont" required>
+            </label>
+
+            <label>
+                Login
+                <input type="text" x-model="formData.login" placeholder="pierre.dupont" required minlength="3">
+            </label>
+
+            <label>
+                Mot de passe
+                <input type="password" x-model="formData.password" placeholder="Minimum 6 caractères" required minlength="6">
+            </label>
+
+            <label>
+                Confirmer le mot de passe
+                <input type="password" x-model="formData.confirmPassword" placeholder="Retapez votre mot de passe" required>
+            </label>
+
+            <button type="submit" :aria-busy="loading">S'inscrire</button>
+        </form>
+
+        <p style="text-align: center; margin-top: 1rem;">
+            Déjà un compte ? <a href="/login">Se connecter</a>
+        </p>
+    </article>
+
+</main>
+
+<script>
+    function registerForm() {
+        return {
+            formData: {
+                firstName: '',
+                lastName: '',
+                login: '',
+                password: '',
+                confirmPassword: ''
+            },
+            errorMessage: '',
+            loading: false,
+
+            async register() {
+                this.loading = true;
+                this.errorMessage = '';
+
+                if (this.formData.password !== this.formData.confirmPassword) {
+                    this.errorMessage = 'Les mots de passe ne correspondent pas';
+                    this.loading = false;
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/api/auth/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            login: this.formData.login,
+                            password: this.formData.password,
+                            firstName: this.formData.firstName,
+                            lastName: this.formData.lastName
+                        })
+                    });
+
+                    if (response.ok) {
+                        // Inscription réussie, rediriger vers login
+                        window.location.href = '/login';
+                    } else {
+                        const error = await response.json();
+
+                        let errorMessage = 'Erreur : ';
+                        if (error.errors) {
+                            const fieldErrors = Object.entries(error.errors)
+                                .map(([field, message]) => `${field}: ${message}`)
+                                .join('\n');
+                            errorMessage += '\n' + fieldErrors;
+                        } else if (error.message) {
+                            errorMessage += error.message;
+                        } else {
+                            errorMessage += "Impossible de créer le compte";
+                        }
+
+                        this.errorMessage = errorMessage;
+                    }
+                } catch (error) {
+                    this.errorMessage = 'Erreur réseau : ' + error.message;
+                } finally {
+                    this.loading = false;
+                }
+            }
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banque - Comptes du client</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+<main class="container" x-data="clientAccounts()" x-init="loadData()">
+
+    <!-- Bouton retour -->
+    <a href="/" role="link" class="secondary">← Retour à la liste des clients</a>
+    <div x-show="client">
+        <h1>Comptes bancaires</h1>
+        <!-- Informations du client -->
+        <article x-show="client">
+            <h2>Client</h2>
+            <p><strong>Prénom :</strong> <span x-text="client?.firstName"></span></p>
+            <p><strong>Nom :</strong> <span x-text="client?.lastName"></span></p>
+        </article>
+
+        <!-- Formulaire de création de compte -->
+        <article>
+            <h2>Créer un nouveau compte</h2>
+            <form @submit.prevent="createAccount">
+                <label>
+                    Nom du compte
+                    <input type="text" x-model="newAccount.name" placeholder="Ex: Compte Courant Principal" required>
+                </label>
+
+                <label>
+                    Type de compte
+                    <select x-model="newAccount.accountType" required>
+                        <option value="">-- Sélectionnez un type --</option>
+                        <option th:each="type : ${accountTypes}"
+                                th:value="${type}"
+                                th:text="${type.displayName}">
+                        </option>
+                    </select>
+                </label>
+
+                <label>
+                    Solde initial
+                    <input type="number" step="0.01" x-model="newAccount.initialBalance" placeholder="1000.00" required>
+                </label>
+
+                <button type="submit" :aria-busy="loading">Créer le compte</button>
+            </form>
+        </article>
+
+        <!-- Liste des comptes -->
+        <article>
+            <h2>Comptes existants</h2>
+
+            <div x-show="loading && accounts.length === 0">
+                <p aria-busy="true">Chargement...</p>
+            </div>
+
+            <div x-show="!loading && accounts.length === 0">
+                <p>Aucun compte pour ce client.</p>
+            </div>
+
+            <table x-show="accounts.length > 0">
+                <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Type</th>
+                    <th>Solde</th>
+                </tr>
+                </thead>
+                <tbody>
+                <template x-for="account in accounts" :key="account.id">
+                    <tr>
+                        <td x-text="account.name"></td>
+                        <td x-text="account.accountType"></td>
+                        <td x-text="formatBalance(account.balance)"></td>
+                    </tr>
+                </template>
+                </tbody>
+            </table>
+        </article>
+    </div>
+    <div x-show="!client">
+        <h1 x-text="client?.firstName">Ce client n’existe pas</h1>
+    </div>
+
+</main>
+
+<script th:inline="javascript">
+    function clientAccounts() {
+        return {
+            clientId: /*[[${clientId}]]*/ '',
+            client: null,
+            accounts: [],
+            loading: false,
+            newAccount: {
+                name: '',
+                accountType: '',
+                initialBalance: 0
+            },
+
+            async loadData() {
+                await this.loadClient();
+                await this.loadAccounts();
+            },
+
+            async loadClient() {
+                try {
+                    const response = await fetch('/clients');
+                    const clients = await response.json();
+                    this.client = clients.find(c => c.id === this.clientId);
+                } catch (error) {
+                    console.error('Erreur chargement client:', error);
+                }
+            },
+
+            async loadAccounts() {
+                this.loading = true;
+                try {
+                    const response = await fetch(`/accounts/client/${this.clientId}`);
+
+                    if (response.ok) {
+                        this.accounts = await response.json();
+                    } else if (response.status === 404) {
+                        this.accounts = [];
+                    }
+                } catch (error) {
+                    console.error('Erreur chargement comptes:', error);
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            async createAccount() {
+                this.loading = true;
+
+                const data = {
+                    name: this.newAccount.name,
+                    clientId: this.clientId,
+                    accountType: this.newAccount.accountType,
+                    initialBalance: parseFloat(this.newAccount.initialBalance)
+                };
+
+                try {
+                    const response = await fetch('/accounts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+
+                    if (response.ok) {
+                        // Réinitialiser le formulaire
+                        this.newAccount = { name: '', accountType: '', initialBalance: 0 };
+
+                        // Recharger la liste des comptes
+                        await this.loadAccounts();
+
+                        alert('Compte créé avec succès !');
+                    } else {
+                        const error = await response.json();
+
+                        let errorMessage = 'Erreur : ';
+                        if (error.errors) {
+                            const fieldErrors = Object.entries(error.errors)
+                                .map(([field, message]) => `${field}: ${message}`)
+                                .join('\n');
+                            errorMessage += '\n' + fieldErrors;
+                        } else if (error.message) {
+                            errorMessage += error.message;
+                        } else {
+                            errorMessage += 'Impossible de créer le compte';
+                        }
+
+                        alert(errorMessage);
+                    }
+                } catch (error) {
+                    alert('Erreur réseau : ' + error.message);
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            formatBalance(balance) {
+                return new Intl.NumberFormat('fr-FR', {
+                    style: 'currency',
+                    currency: 'EUR'
+                }).format(balance);
+            }
+        }
+    }
+</script>
+</body>
+</html>

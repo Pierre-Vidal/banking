@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connexion - Banque</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+</head>
+<body>
+<main class="container">
+
+    <article style="max-width: 500px; margin: 50px auto;">
+        <h1>Connexion</h1>
+
+        <!-- Message d'erreur -->
+        <div th:if="${param.error}" style="background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; padding: 1rem; margin-bottom: 1rem; border-radius: 5px;">
+            ❌ Identifiants invalides
+        </div>
+
+        <!-- Message de déconnexion -->
+        <div th:if="${param.logout}" style="background-color: #d4edda; border-color: #c3e6cb; color: #155724; padding: 1rem; margin-bottom: 1rem; border-radius: 5px;">
+            ✅ Vous êtes bien déconnecté
+        </div>
+
+        <!-- Formulaire de connexion -->
+        <form th:action="@{/perform-login}" method="post">
+            <label>
+                Login
+                <input type="text" name="username" placeholder="votre.login" required autofocus>
+            </label>
+
+            <label>
+                Mot de passe
+                <input type="password" name="password" placeholder="Votre mot de passe" required>
+            </label>
+
+            <button type="submit">Se connecter</button>
+        </form>
+
+        <p style="text-align: center; margin-top: 1rem;">
+            Pas encore de compte ? <a href="/register">S'inscrire</a>
+        </p>
+    </article>
+
+</main>
+</body>
+</html>

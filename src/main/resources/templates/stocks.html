@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cours de Bourse</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+<main class="container" x-data="stocksApp()">
+
+    <article>
+        <header>
+            <h1>Cours de Bourse</h1>
+            <p>Gérez et consultez les cours des actions</p>
+        </header>
+
+        <!-- Messages -->
+        <div x-show="successMessage" x-text="successMessage"
+             style="background-color: #71ff9a; color: #242424; padding: 1rem; margin-bottom: 1rem; border-radius: 5px;">
+        </div>
+        <div x-show="errorMessage" x-text="errorMessage"
+             style="background-color: #ff5363; color: #242424; padding: 1rem; margin-bottom: 1rem; border-radius: 5px;">
+        </div>
+
+        <!-- Formulaire d'ajout/modification -->
+        <details>
+            <summary><span x-text="editingStock ? 'Modifier une action' : 'Ajouter une action'"></span></summary>
+            <form @submit.prevent="saveStock">
+                <label>
+                    Nom complet
+                    <input type="text" x-model="form.name" placeholder="Apple Inc." required>
+                </label>
+
+                <label>
+                    Code (symbole)
+                    <input type="text" x-model="form.code" placeholder="AAPL" required maxlength="10">
+                </label>
+
+                <label>
+                    Prix (€)
+                    <input type="number" x-model="form.price" placeholder="150.00" step="0.01" min="0.01" required>
+                </label>
+
+                <div style="display: flex; gap: 1rem;">
+                    <button type="submit" :disabled="loading">
+                        <span x-text="editingStock ? 'Mettre à jour' : 'Ajouter'"></span>
+                    </button>
+                    <button type="button" @click="cancelEdit" x-show="editingStock" class="secondary">
+                        Annuler
+                    </button>
+                </div>
+            </form>
+        </details>
+
+        <!-- Liste des actions -->
+        <h2>Liste des actions</h2>
+
+        <div x-show="loading && stocks.length === 0" aria-busy="true">Chargement...</div>
+
+        <div x-show="!loading && stocks.length === 0">
+            <p style="text-align: center; color: #666;">Aucune action disponible. Ajoutez-en une !</p>
+        </div>
+
+        <table x-show="stocks.length > 0">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Nom</th>
+                    <th>Prix (€)</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <template x-for="stock in stocks" :key="stock.id">
+                    <tr>
+                        <td><strong x-text="stock.code"></strong></td>
+                        <td x-text="stock.name"></td>
+                        <td x-text="formatPrice(stock.price)"></td>
+                        <td>
+                            <button @click="editStock(stock)" class="secondary" style="padding: 0.5rem 1rem;">
+                                 Modifier
+                            </button>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+
+        <footer style="margin-top: 2rem; text-align: center;">
+            <a href="/">← Retour à l'accueil</a>
+            <span style="margin: 0 1rem;">|</span>
+            <a href="/logout">Se déconnecter</a>
+        </footer>
+    </article>
+
+</main>
+
+<script>
+    function stocksApp() {
+        return {
+            stocks: [],
+            loading: false,
+            successMessage: '',
+            errorMessage: '',
+            editingStock: null,
+            form: {
+                name: '',
+                code: '',
+                price: ''
+            },
+
+            init() {
+                this.loadStocks();
+            },
+
+            async loadStocks() {
+                this.loading = true;
+                this.clearMessages();
+                try {
+                    const response = await fetch('/api/stocks');
+                    if (!response.ok) throw new Error('Erreur lors du chargement');
+                    this.stocks = await response.json();
+                } catch (error) {
+                    this.errorMessage = 'Impossible de charger les actions';
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            async saveStock() {
+                this.loading = true;
+                this.clearMessages();
+
+                const url = this.editingStock
+                    ? `/api/stocks/${this.editingStock.id}`
+                    : '/api/stocks';
+
+                const method = this.editingStock ? 'PUT' : 'POST';
+
+                try {
+                    const response = await fetch(url, {
+                        method: method,
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            name: this.form.name,
+                            code: this.form.code.toUpperCase(),
+                            price: parseFloat(this.form.price)
+                        })
+                    });
+
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.message || 'Erreur lors de la sauvegarde');
+                    }
+
+                    this.successMessage = this.editingStock
+                        ? 'Action mise à jour avec succès !'
+                        : 'Action ajoutée avec succès !';
+
+                    this.resetForm();
+                    await this.loadStocks();
+                } catch (error) {
+                    this.errorMessage = error.message;
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            editStock(stock) {
+                this.editingStock = stock;
+                this.form.name = stock.name;
+                this.form.code = stock.code;
+                this.form.price = stock.price;
+                this.clearMessages();
+            },
+
+            cancelEdit() {
+                this.resetForm();
+            },
+
+            resetForm() {
+                this.editingStock = null;
+                this.form.name = '';
+                this.form.code = '';
+                this.form.price = '';
+            },
+
+            clearMessages() {
+                this.successMessage = '';
+                this.errorMessage = '';
+            },
+
+            formatPrice(price) {
+                return new Intl.NumberFormat('fr-FR', {
+                    style: 'currency',
+                    currency: 'EUR'
+                }).format(price);
+            }
+        }
+    }
+</script>
+</body>
+</html>
